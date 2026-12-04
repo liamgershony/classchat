@@ -43,7 +43,7 @@ The app needs these sites to be reachable:
 - `identitytoolkit.googleapis.com` and `securetoken.googleapis.com` (logins)
 - `classchat-9a513-default-rtdb.firebaseio.com` (the database)
 
-If a yellow "Connecting to the chat server…" bar stays up, the database address is probably blocked on that network.
+**Quick test:** open https://liamgershony.github.io/classchat/check.html on the school computer. It checks every address above and says whether ClassChat will work on that network.
 
 ## Running it on your own computer
 Any static file server works, for example: `python3 -m http.server 8000`, then open http://localhost:8000.

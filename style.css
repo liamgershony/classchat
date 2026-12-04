@@ -67,6 +67,8 @@ input:focus { border-color: var(--accent); }
 .me-bar { display: flex; align-items: center; gap: 10px; padding: 14px; border-bottom: 1px solid var(--line); }
 .me-name { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
 .conn-banner { background: #4d3a0e; color: #ffd98a; font-size: 13px; padding: 8px 14px; }
+.conn-banner a { color: #ffd98a; font-weight: 700; }
+a.link { text-decoration: none; }
 .tabs { display: flex; padding: 8px; gap: 6px; }
 .tab { flex: 1; background: transparent; color: var(--muted); padding: 8px; font-weight: 600; }
 .tab:hover { color: var(--text); }
