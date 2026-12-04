@@ -1,0 +1,79 @@
+{
+  "rules": {
+    "users": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && !data.exists()",
+        ".validate": "newData.child('username').isString() && auth.token.email === newData.child('username').val() + '@classchat.example'"
+      }
+    },
+    "usernames": {
+      ".read": "auth != null",
+      "$name": {
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid && auth.token.email === $name + '@classchat.example'"
+      }
+    },
+    "presence": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['online'])"
+      }
+    },
+    "friendRequests": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".write": "auth != null && (auth.uid === $from || auth.uid === $to)",
+          ".validate": "$to !== $from && newData.child('username').val() === root.child('users').child($from).child('username').val()"
+        }
+      }
+    },
+    "friends": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$fid": {
+          ".write": "auth != null && (auth.uid === $uid || (auth.uid === $fid && (!newData.exists() || root.child('friendRequests').child($fid).child($uid).exists())))",
+          ".validate": "newData.val() === root.child('users').child($fid).child('username').val()"
+        }
+      }
+    },
+    "chats": {
+      "$chatId": {
+        ".read": "auth != null && data.child('members').child(auth.uid).exists()",
+        ".write": "auth != null && (data.child('members').child(auth.uid).exists() || (!data.exists() && newData.child('members').child(auth.uid).exists() && newData.child('type').exists()))",
+        "type": { ".validate": "newData.val() === 'dm' || newData.val() === 'group'" },
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+        "members": {
+          "$member": {
+            ".write": "auth != null && auth.uid === $member && root.child('chats').child($chatId).child('type').val() === 'group'",
+            ".validate": "newData.val() === root.child('users').child($member).child('username').val()"
+          }
+        }
+      }
+    },
+    "userChats": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$chatId": {
+          ".write": "auth != null && (auth.uid === $uid || root.child('chats').child($chatId).child('members').child(auth.uid).exists())"
+        }
+      }
+    },
+    "messages": {
+      "$chatId": {
+        ".read": "auth != null && root.child('chats').child($chatId).child('members').child(auth.uid).exists()",
+        "$msgId": {
+          ".write": "auth != null && !data.exists() && root.child('chats').child($chatId).child('members').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['uid', 'name', 'text', 'time'])",
+          "uid": { ".validate": "newData.val() === auth.uid" },
+          "name": { ".validate": "newData.val() === root.child('users').child(auth.uid).child('username').val()" },
+          "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000" },
+          "time": { ".validate": "newData.val() === now" },
+          "system": { ".validate": "newData.isBoolean()" },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClassChat</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💬</text></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+
+  <!-- Shown for a moment while we check if you're already logged in -->
+  <div id="loadingScreen" class="screen">Loading…</div>
+
+  <!-- ===================== LOG IN / SIGN UP ===================== -->
+  <div id="authScreen" class="screen" hidden>
+    <form id="authForm" class="auth-card">
+      <div class="logo">💬</div>
+      <h1>ClassChat</h1>
+      <p class="muted" id="authSubtitle">Log in to chat with your friends.</p>
+      <label>Username
+        <input id="authUser" autocomplete="username" maxlength="20" required>
+      </label>
+      <label>Password
+        <input id="authPass" type="password" autocomplete="current-password" minlength="6" required>
+      </label>
+      <p id="authError" class="error"></p>
+      <button id="authSubmit" class="primary" type="submit">Log in</button>
+      <p class="muted small">
+        <span id="authSwitchText">New here?</span>
+        <button type="button" id="authToggle" class="link">Create an account</button>
+      </p>
+    </form>
+  </div>
+
+  <!-- ===================== MAIN APP ===================== -->
+  <div id="appScreen" class="screen" hidden>
+
+    <!-- Left side: you, tabs, chat list / friends list -->
+    <aside class="sidebar">
+      <div class="me-bar">
+        <div id="myAvatar"></div>
+        <div class="me-name" id="myName"></div>
+        <button id="logoutBtn" class="ghost small" type="button">Log out</button>
+      </div>
+      <div id="connBanner" class="conn-banner" hidden>Connecting to the chat server…</div>
+
+      <nav class="tabs">
+        <button class="tab active" data-tab="chats" type="button">Chats <span id="chatsBadge" class="badge" hidden></span></button>
+        <button class="tab" data-tab="friends" type="button">Friends <span id="friendsBadge" class="badge" hidden></span></button>
+      </nav>
+
+      <div id="chatsPanel" class="panel">
+        <div class="panel-actions">
+          <button id="newGroupBtn" class="primary small" type="button">+ New group</button>
+          <button id="joinGroupBtn" class="ghost small" type="button">Join with code</button>
+        </div>
+        <div id="chatList"></div>
+      </div>
+
+      <div id="friendsPanel" class="panel" hidden>
+        <form id="addFriendForm" class="add-friend">
+          <input id="addFriendInput" placeholder="Add a friend by username" maxlength="21" autocomplete="off">
+          <button class="primary small" type="submit">Add</button>
+        </form>
+        <div id="requestsSection" hidden>
+          <h3>Friend requests</h3>
+          <div id="requestList"></div>
+        </div>
+        <h3>Friends</h3>
+        <div id="friendList"></div>
+      </div>
+    </aside>
+
+    <!-- Right side: the open conversation -->
+    <section id="chatPane" class="chat-pane">
+      <div id="emptyState" class="empty-state">
+        <div class="logo">💬</div>
+        <p>Pick a chat on the left, or go to <b>Friends</b> to add someone.</p>
+      </div>
+
+      <div id="chatView" hidden>
+        <header class="chat-header">
+          <button id="backBtn" class="ghost back" type="button" aria-label="Back">←</button>
+          <div id="chatAvatar"></div>
+          <div class="chat-title">
+            <div id="chatName"></div>
+            <div id="chatSub" class="muted small"></div>
+          </div>
+          <button id="groupInfoBtn" class="ghost small" type="button" hidden>Group info</button>
+        </header>
+        <div id="messages" class="messages"></div>
+        <form id="composer" class="composer">
+          <input id="msgInput" placeholder="Type a message" maxlength="1000" autocomplete="off">
+          <button class="primary" type="submit">Send</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== POP-UP WINDOWS ===================== -->
+  <dialog id="newGroupDialog">
+    <form id="newGroupForm">
+      <h2>New group</h2>
+      <label>Group name
+        <input id="groupNameInput" maxlength="40" required autocomplete="off">
+      </label>
+      <p class="muted small">Pick friends to add. You can also invite people later with a link.</p>
+      <div id="groupFriendPicker" class="picker"></div>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" data-close>Cancel</button>
+        <button type="submit" class="primary">Create group</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="joinDialog">
+    <form id="joinForm">
+      <h2>Join a group</h2>
+      <label>Invite link or code
+        <input id="joinInput" required autocomplete="off">
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" data-close>Cancel</button>
+        <button type="submit" class="primary">Join</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="infoDialog">
+    <h2 id="infoName"></h2>
+    <p class="muted small">To invite people, send them this link:</p>
+    <div class="invite-box">
+      <code id="inviteLink"></code>
+      <button id="copyInviteBtn" class="primary small" type="button">Copy</button>
+    </div>
+    <h3 class="dialog-heading">Members</h3>
+    <div id="memberList"></div>
+    <div id="addSection">
+      <h3 class="dialog-heading">Add friends</h3>
+      <div id="addList"></div>
+    </div>
+    <div class="dialog-actions">
+      <button id="leaveBtn" class="danger small" type="button">Leave group</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" data-close>Close</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>
