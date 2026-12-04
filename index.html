@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ClassChat</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💬</text></svg>">
+  <link id="favicon" rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💬</text></svg>">
   <link rel="stylesheet" href="style.css">
   <script src="check.js"></script>
   <script type="module" src="app.js"></script>
@@ -39,43 +39,75 @@
   <!-- ===================== MAIN APP ===================== -->
   <div id="appScreen" class="screen" hidden>
 
-    <!-- Left side: you, tabs, chat list / friends list -->
+    <!-- Far left: Home + your servers (like Discord) -->
+    <nav class="rail">
+      <button id="homeBtn" class="rail-btn home active" type="button" title="Home: DMs, groups and friends">💬<span id="homeBadge" class="rail-badge" hidden></span></button>
+      <div class="rail-sep"></div>
+      <div id="serverRail" class="server-rail"></div>
+      <button id="addServerBtn" class="rail-btn add" type="button" title="Create or join a server">+</button>
+    </nav>
+
+    <!-- Middle: chat list / friends (Home) or channels (server) -->
     <aside class="sidebar">
-      <div class="me-bar">
-        <div id="myAvatar"></div>
-        <div class="me-name" id="myName"></div>
-        <button id="logoutBtn" class="ghost small" type="button">Log out</button>
+      <div id="updateBanner" class="update-banner" hidden>
+        A newer version of ClassChat is out!
+        <a href="https://github.com/liamgershony/classchat/releases/latest" target="_blank" rel="noopener">Get the new file</a>
       </div>
       <div id="connBanner" class="conn-banner" hidden>Connecting to the chat server… <a href="#" class="open-check">Network check</a></div>
 
-      <nav class="tabs">
-        <button class="tab active" data-tab="chats" type="button">Chats <span id="chatsBadge" class="badge" hidden></span></button>
-        <button class="tab" data-tab="friends" type="button">Friends <span id="friendsBadge" class="badge" hidden></span></button>
-      </nav>
-
-      <div id="chatsPanel" class="panel">
-        <div class="panel-actions">
-          <button id="newGroupBtn" class="primary small" type="button">+ New group</button>
-          <button id="joinGroupBtn" class="ghost small" type="button">Join with code</button>
+      <div id="homePanel" class="side-body">
+        <nav class="tabs">
+          <button class="tab active" data-tab="chats" type="button">Chats <span id="chatsBadge" class="badge" hidden></span></button>
+          <button class="tab" data-tab="friends" type="button">Friends <span id="friendsBadge" class="badge" hidden></span></button>
+        </nav>
+        <div id="chatsPanel" class="panel">
+          <div class="panel-actions">
+            <button id="newGroupBtn" class="primary small" type="button">+ New group</button>
+            <button id="joinGroupBtn" class="ghost small" type="button">Join with code</button>
+          </div>
+          <div id="chatList"></div>
         </div>
-        <div id="chatList"></div>
+        <div id="friendsPanel" class="panel" hidden>
+          <form id="addFriendForm" class="add-friend">
+            <input id="addFriendInput" placeholder="Add a friend by username" maxlength="21" autocomplete="off">
+            <button class="primary small" type="submit">Add</button>
+          </form>
+          <div id="requestsSection" hidden>
+            <h3>Friend requests</h3>
+            <div id="requestList"></div>
+          </div>
+          <h3>Friends</h3>
+          <div id="friendList"></div>
+        </div>
       </div>
 
-      <div id="friendsPanel" class="panel" hidden>
-        <form id="addFriendForm" class="add-friend">
-          <input id="addFriendInput" placeholder="Add a friend by username" maxlength="21" autocomplete="off">
-          <button class="primary small" type="submit">Add</button>
-        </form>
-        <div id="requestsSection" hidden>
-          <h3>Friend requests</h3>
-          <div id="requestList"></div>
+      <div id="serverPanel" class="side-body" hidden>
+        <div class="server-header">
+          <div id="serverName" class="server-name"></div>
+          <button id="serverSettingsBtn" class="icon-btn" type="button" title="Server settings and invites">⚙</button>
         </div>
-        <h3>Friends</h3>
-        <div id="friendList"></div>
+        <div class="panel">
+          <div class="channel-head">
+            <span>Channels</span>
+            <button id="addChannelBtn" class="icon-btn" type="button" title="Add a channel" hidden>+</button>
+          </div>
+          <div id="channelList"></div>
+        </div>
+      </div>
+
+      <div class="me-bar">
+        <button id="meBtn" class="me-btn" type="button" title="Edit your profile and settings">
+          <div id="myAvatar"></div>
+          <div class="me-text">
+            <div id="myName" class="me-name"></div>
+            <div id="myStatus" class="muted small me-status"></div>
+          </div>
+        </button>
+        <button id="logoutBtn" class="ghost small" type="button">Log out</button>
       </div>
     </aside>
 
-    <!-- Right side: the open conversation -->
+    <!-- Right: the open conversation -->
     <section id="chatPane" class="chat-pane">
       <div id="emptyState" class="empty-state">
         <div class="logo">💬</div>
@@ -90,12 +122,24 @@
             <div id="chatName"></div>
             <div id="chatSub" class="muted small"></div>
           </div>
-          <button id="groupInfoBtn" class="ghost small" type="button" hidden>Group info</button>
+          <button id="chatInfoBtn" class="ghost small" type="button" hidden>Info</button>
         </header>
         <div id="messages" class="messages"></div>
+        <div id="dropHint" class="drop-hint" hidden>Drop the image to send it</div>
+        <div id="typingLine" class="typing-line"></div>
+        <div id="composeBar" class="compose-bar" hidden>
+          <div class="compose-bar-text">
+            <div id="composeBarTitle" class="compose-bar-title"></div>
+            <div id="composeBarSnippet" class="muted small compose-bar-snippet"></div>
+          </div>
+          <button id="composeBarCancel" class="icon-btn" type="button" title="Cancel">✕</button>
+        </div>
         <form id="composer" class="composer">
-          <input id="msgInput" placeholder="Type a message" maxlength="1000" autocomplete="off">
+          <button id="imageBtn" class="icon-btn big" type="button" title="Send an image">🖼️</button>
+          <button id="gifBtn" class="gif-btn" type="button" title="Send a GIF">GIF</button>
+          <input id="msgInput" placeholder="Type a message" maxlength="2000" autocomplete="off">
           <button class="primary" type="submit">Send</button>
+          <input id="imageInput" type="file" accept="image/*" hidden>
         </form>
       </div>
     </section>
@@ -108,7 +152,7 @@
       <label>Group name
         <input id="groupNameInput" maxlength="40" required autocomplete="off">
       </label>
-      <p class="muted small">Pick friends to add. You can also invite people later with a link.</p>
+      <p class="muted small">Pick friends to add. You can also invite people later with a code.</p>
       <div id="groupFriendPicker" class="picker"></div>
       <div class="dialog-actions">
         <button type="button" class="ghost" data-close>Cancel</button>
@@ -119,8 +163,8 @@
 
   <dialog id="joinDialog">
     <form id="joinForm">
-      <h2>Join a group</h2>
-      <label>Invite link or code
+      <h2>Join a group or server</h2>
+      <label>Invite code (or link)
         <input id="joinInput" required autocomplete="off">
       </label>
       <div class="dialog-actions">
@@ -132,7 +176,7 @@
 
   <dialog id="infoDialog">
     <h2 id="infoName"></h2>
-    <p id="inviteHint" class="muted small">To invite people, send them this link:</p>
+    <p id="inviteHint" class="muted small">To invite people, send them this code:</p>
     <div class="invite-box">
       <code id="inviteLink"></code>
       <button id="copyInviteBtn" class="primary small" type="button">Copy</button>
@@ -148,6 +192,137 @@
       <span class="spacer"></span>
       <button type="button" class="ghost" data-close>Close</button>
     </div>
+  </dialog>
+
+  <dialog id="newServerDialog">
+    <form id="newServerForm">
+      <h2>Create a server</h2>
+      <p class="muted small">A server is a space with channels, like <b>#general</b> and <b>#homework</b>.</p>
+      <label>Server name
+        <input id="serverNameInput" maxlength="40" required autocomplete="off">
+      </label>
+      <div class="muted small">Icon</div>
+      <div id="serverIconPicker" class="emoji-picker"></div>
+      <div class="dialog-actions">
+        <button type="button" class="link" id="newServerJoinInstead">Have an invite code? Join a server</button>
+        <span class="spacer"></span>
+        <button type="button" class="ghost" data-close>Cancel</button>
+        <button type="submit" class="primary">Create</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="serverSettingsDialog">
+    <h2 id="ssName"></h2>
+    <p class="muted small">To invite people, send them this code (they click <b>Join with code</b>):</p>
+    <div class="invite-box">
+      <code id="ssInvite"></code>
+      <button id="ssCopyBtn" class="primary small" type="button">Copy</button>
+    </div>
+    <div id="ssOwnerSection">
+      <h3 class="dialog-heading">Server name and icon</h3>
+      <form id="ssRenameForm" class="inline-form">
+        <input id="ssRenameInput" maxlength="40" autocomplete="off">
+        <button class="primary small" type="submit">Save</button>
+      </form>
+      <div id="ssIconPicker" class="emoji-picker"></div>
+      <h3 class="dialog-heading">Channels</h3>
+      <div id="ssChannelList"></div>
+    </div>
+    <h3 class="dialog-heading">Members</h3>
+    <div id="ssMemberList"></div>
+    <div id="ssAddSection">
+      <h3 class="dialog-heading">Add friends</h3>
+      <div id="ssAddList"></div>
+    </div>
+    <div class="dialog-actions">
+      <button id="ssLeaveBtn" class="danger small" type="button">Leave server</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" data-close>Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="channelDialog">
+    <form id="channelForm">
+      <h2 id="channelDialogTitle">New channel</h2>
+      <label>Channel name
+        <input id="channelNameInput" maxlength="30" required autocomplete="off" placeholder="homework">
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" data-close>Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="profileDialog">
+    <h2>Your profile</h2>
+    <form id="profileForm" class="profile-form">
+      <div class="profile-top">
+        <div id="profilePreview"></div>
+        <div class="profile-photo-buttons">
+          <button id="photoUploadBtn" class="ghost small" type="button">Upload photo</button>
+          <button id="photoRemoveBtn" class="ghost small" type="button">Remove photo</button>
+          <input id="photoInput" type="file" accept="image/*" hidden>
+        </div>
+      </div>
+      <div class="muted small">Or pick an emoji avatar</div>
+      <div id="avatarEmojiPicker" class="emoji-picker"></div>
+      <label>Display name
+        <input id="displayNameInput" maxlength="30" autocomplete="off">
+      </label>
+      <label>Status
+        <input id="statusInput" maxlength="80" autocomplete="off" placeholder="studying for the AP exam 📚">
+      </label>
+      <div class="dialog-actions"><button class="primary" type="submit">Save profile</button></div>
+    </form>
+
+    <h3 class="dialog-heading">Notifications</h3>
+    <label class="check-row"><input id="soundToggle" type="checkbox"> Play a sound for new messages</label>
+    <label class="check-row"><input id="notifyToggle" type="checkbox"> Show pop-up notifications</label>
+    <p id="notifyHint" class="muted small"></p>
+
+    <h3 class="dialog-heading">Change password</h3>
+    <form id="passwordForm" class="stack-form">
+      <input id="currentPassInput" type="password" placeholder="Current password" autocomplete="current-password" required>
+      <input id="newPassInput" type="password" placeholder="New password (6+ characters)" autocomplete="new-password" minlength="6" required>
+      <button class="ghost small" type="submit">Change password</button>
+    </form>
+
+    <h3 class="dialog-heading">Delete account</h3>
+    <form id="deleteAccountForm" class="stack-form">
+      <p class="muted small">Removes your account, profile, friends and servers you own. This can't be undone.</p>
+      <input id="deletePassInput" type="password" placeholder="Type your password to confirm" autocomplete="current-password" required>
+      <button class="danger small" type="submit">Delete my account</button>
+    </form>
+
+    <div class="dialog-actions"><button type="button" class="ghost" data-close>Close</button></div>
+  </dialog>
+
+  <dialog id="profileCardDialog" class="profile-card">
+    <div id="pcAvatar"></div>
+    <h2 id="pcName"></h2>
+    <div id="pcUsername" class="muted"></div>
+    <div id="pcStatus" class="pc-status"></div>
+    <div id="pcOnline" class="muted small"></div>
+    <div class="dialog-actions center">
+      <button id="pcActionBtn" class="primary small" type="button"></button>
+      <button type="button" class="ghost small" data-close>Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="gifDialog" class="gif-dialog">
+    <div class="gif-top">
+      <input id="gifSearch" placeholder="Search GIFs" autocomplete="off">
+      <button id="gifUploadBtn" class="ghost small" type="button">Upload a GIF</button>
+      <button type="button" class="icon-btn" data-close title="Close">✕</button>
+    </div>
+    <div id="gifResults" class="gif-results"></div>
+    <div class="muted small gif-credit">Powered by GIPHY</div>
+  </dialog>
+
+  <dialog id="imageViewer" class="image-viewer">
+    <img id="imageViewerImg" alt="">
   </dialog>
 
   <dialog id="checkDialog">
