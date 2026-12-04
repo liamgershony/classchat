@@ -20,8 +20,8 @@
  */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 import {
-  getAuth, onAuthStateChanged, createUserWithEmailAndPassword,
-  signInWithEmailAndPassword, signOut,
+  initializeAuth, indexedDBLocalPersistence, browserLocalPersistence,
+  onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut,
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import {
   getDatabase, ref, get, set, update, push, remove, onValue, onChildAdded,
@@ -39,7 +39,13 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
+// initializeAuth (instead of getAuth) skips Google-popup login support, which we don't use.
+// That way the app only needs the servers listed in check.js, and it also works
+// when the page is opened straight from a file on the computer.
+const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+
+// True when someone opened ClassChat as a file (file:///...) instead of from a website.
+const OPENED_AS_FILE = location.protocol === "file:";
 const db = getDatabase(app);
 
 // Firebase logins need an email, so each username becomes a made-up address like
@@ -470,8 +476,10 @@ async function leaveGroup() {
   toast(`You left ${data.name}.`);
 }
 
+// From a website, invites are links. From a file, a link would point at *your* computer,
+// so we share the group's code instead (friends paste it into "Join with code").
 function inviteLinkFor(id) {
-  return `${location.origin}${location.pathname}#join=${id}`;
+  return OPENED_AS_FILE ? id : `${location.origin}${location.pathname}#join=${id}`;
 }
 
 // If the page was opened with an invite link (#join=...), join that group.
@@ -693,6 +701,9 @@ function renderGroupInfo() {
   if (!data) return;
   $("infoName").textContent = data.name;
   $("inviteLink").textContent = inviteLinkFor(current.id);
+  $("inviteHint").textContent = OPENED_AS_FILE
+    ? "To invite people, send them this code. They click \"Join with code\" and paste it:"
+    : "To invite people, send them this link:";
 
   const ml = $("memberList");
   ml.replaceChildren();
@@ -725,7 +736,7 @@ $("copyInviteBtn").onclick = async () => {
   const link = inviteLinkFor(current.id);
   try {
     await navigator.clipboard.writeText(link);
-    toast("Invite link copied! Paste it to your friends.");
+    toast(OPENED_AS_FILE ? "Invite code copied! Send it to your friends." : "Invite link copied! Paste it to your friends.");
   } catch {
     toast(link);
   }

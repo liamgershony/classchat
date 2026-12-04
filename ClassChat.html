@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<!-- ClassChat, bundled into one file by build.py. Edit index.html / style.css / check.js / app.js instead. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClassChat</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💬</text></svg>">
+  <style>
+/* ClassChat styles: dark theme, chat bubbles, phone-friendly layout */
+:root {
+  --bg: #0e1320;
+  --panel: #151b2b;
+  --panel-2: #1d2539;
+  --line: #262f45;
+  --text: #e7eaf3;
+  --muted: #8b94ab;
+  --accent: #4f7cff;
+  --accent-2: #3b63e0;
+  --mine: #2f4fb8;
+  --theirs: #1f2840;
+  --online: #3ecf8e;
+  --danger: #ff6b6b;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ---------- basic controls ---------- */
+button { font: inherit; color: inherit; cursor: pointer; border: 0; border-radius: 8px; }
+input {
+  font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px 12px; outline: none; width: 100%;
+}
+input:focus { border-color: var(--accent); }
+.primary { background: var(--accent); color: #fff; padding: 10px 16px; font-weight: 600; }
+.primary:hover { background: var(--accent-2); }
+.primary:disabled { opacity: .6; cursor: default; }
+.ghost { background: transparent; color: var(--muted); padding: 8px 12px; border: 1px solid var(--line); }
+.ghost:hover { color: var(--text); background: var(--panel-2); }
+.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); padding: 8px 12px; }
+.danger:hover { background: rgba(255, 107, 107, .12); }
+.small { font-size: 13px; padding: 6px 10px; }
+.link { background: none; color: var(--accent); padding: 0; }
+.link:hover { text-decoration: underline; }
+.muted { color: var(--muted); }
+.error { color: var(--danger); min-height: 1.2em; margin: 0; font-size: 14px; }
+.spacer { flex: 1; }
+.logo { font-size: 44px; }
+
+/* ---------- loading + login ---------- */
+#loadingScreen { display: grid; place-items: center; height: 100%; color: var(--muted); }
+#authScreen { display: grid; place-items: center; min-height: 100%; padding: 20px; }
+.auth-card {
+  width: 100%; max-width: 360px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 16px; padding: 28px;
+  display: flex; flex-direction: column; gap: 14px; text-align: center;
+}
+.auth-card h1, .auth-card p { margin: 0; }
+.auth-card label { display: flex; flex-direction: column; gap: 6px; text-align: left; font-size: 14px; color: var(--muted); }
+
+/* ---------- main layout: sidebar | chat ---------- */
+#appScreen { display: grid; grid-template-columns: 340px 1fr; height: 100vh; height: 100dvh; }
+
+.sidebar {
+  background: var(--panel); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; min-height: 0;
+}
+.me-bar { display: flex; align-items: center; gap: 10px; padding: 14px; border-bottom: 1px solid var(--line); }
+.me-name { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.conn-banner { background: #4d3a0e; color: #ffd98a; font-size: 13px; padding: 8px 14px; }
+.conn-banner a { color: #ffd98a; font-weight: 700; }
+a.link { text-decoration: none; }
+.tabs { display: flex; padding: 8px; gap: 6px; }
+.tab { flex: 1; background: transparent; color: var(--muted); padding: 8px; font-weight: 600; }
+.tab:hover { color: var(--text); }
+.tab.active { background: var(--panel-2); color: var(--text); }
+.badge { background: var(--danger); color: #fff; border-radius: 999px; font-size: 11px; padding: 1px 6px; margin-left: 4px; }
+
+.panel { flex: 1; overflow-y: auto; padding: 0 8px 12px; }
+.panel h3, .dialog-heading {
+  font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--muted); margin: 16px 8px 6px;
+}
+.panel-actions { display: flex; gap: 8px; padding: 4px 6px 10px; }
+.panel-actions button { flex: 1; }
+.add-friend { display: flex; gap: 8px; padding: 4px 6px; }
+.add-friend input { flex: 1; padding: 8px 10px; }
+.empty { color: var(--muted); font-size: 14px; padding: 12px 8px; margin: 0; }
+
+/* a row in a list (chat, friend, request, member) */
+.row {
+  display: flex; align-items: center; gap: 10px; padding: 8px;
+  border-radius: 10px; width: 100%; text-align: left; background: transparent;
+}
+button.row:hover, .row.active { background: var(--panel-2); }
+.row-main { flex: 1; min-width: 0; }
+.row-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.row-title .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-title .time { flex-shrink: 0; }
+.row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.unread .name, .row.unread .row-sub { color: var(--text); font-weight: 700; }
+.unread-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+
+/* round avatar with the first letter of the name */
+.avatar {
+  position: relative; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; font-weight: 700; color: #fff; flex-shrink: 0;
+}
+.avatar .dot {
+  position: absolute; right: -1px; bottom: -1px; width: 13px; height: 13px;
+  border-radius: 50%; background: var(--online); border: 2px solid var(--panel);
+}
+
+/* ---------- chat area ---------- */
+.chat-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.empty-state { margin: auto; text-align: center; color: var(--muted); padding: 20px; }
+#chatView { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.chat-header {
+  display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.chat-title { flex: 1; min-width: 0; }
+#chatName { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.back { display: none; }
+
+.messages { flex: 1; overflow-y: auto; padding: 16px 6%; display: flex; flex-direction: column; }
+.day-sep {
+  align-self: center; background: var(--panel-2); color: var(--muted);
+  font-size: 12px; padding: 4px 10px; border-radius: 999px; margin: 14px 0 6px;
+}
+.system-msg { align-self: center; color: var(--muted); font-size: 13px; margin: 8px 0; text-align: center; }
+.msg { display: flex; margin-top: 8px; }
+.msg.continued { margin-top: 2px; }
+.msg.mine { justify-content: flex-end; }
+.bubble {
+  max-width: min(560px, 75%); background: var(--theirs);
+  padding: 6px 10px; border-radius: 4px 14px 14px 14px;
+  overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.msg.mine .bubble { background: var(--mine); border-radius: 14px 4px 14px 14px; }
+.msg.continued .bubble { border-radius: 14px; }
+.sender { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+.stamp { font-size: 11px; color: rgba(255, 255, 255, .55); margin-left: 10px; float: right; margin-top: 6px; }
+
+.composer { display: flex; gap: 8px; padding: 12px 16px; background: var(--panel); border-top: 1px solid var(--line); }
+.composer input { flex: 1; border-radius: 999px; padding: 12px 16px; }
+.composer button { border-radius: 999px; }
+
+/* ---------- pop-ups ---------- */
+dialog {
+  background: var(--panel); color: var(--text); border: 1px solid var(--line);
+  border-radius: 16px; padding: 24px; width: min(420px, 92vw);
+}
+dialog::backdrop { background: rgba(0, 0, 0, .6); }
+dialog h2 { margin: 0 0 12px; overflow-wrap: anywhere; }
+dialog form { display: flex; flex-direction: column; gap: 12px; }
+dialog form h2 { margin: 0; }
+dialog p { margin: 0 0 8px; }
+dialog label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 14px; }
+dialog .row { padding: 6px; }
+.dialog-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; }
+.picker { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+label.pick { flex-direction: row; align-items: center; gap: 10px; color: var(--text); padding: 6px; border-radius: 8px; cursor: pointer; }
+label.pick:hover { background: var(--panel-2); }
+label.pick input { width: auto; }
+.invite-box {
+  display: flex; gap: 8px; align-items: center; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+}
+.invite-box code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);
+  background: #2b3550; color: var(--text); padding: 10px 16px; border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .4); z-index: 10; max-width: 90vw; text-align: center;
+}
+
+/* ---------- network check ---------- */
+.check { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.check-icon { width: 24px; text-align: center; font-size: 18px; flex-shrink: 0; }
+.check-label { font-weight: 600; }
+.check-detail { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.verdict { margin-top: 14px; padding: 14px; border-radius: 10px; font-weight: 600; background: var(--panel-2); }
+.verdict:empty { display: none; }
+.verdict.good { background: rgba(62, 207, 142, .15); color: var(--online); }
+.verdict.bad { background: rgba(255, 107, 107, .15); color: var(--danger); }
+#checkDialog { width: min(560px, 94vw); }
+.stuck { text-align: center; max-width: 360px; line-height: 1.6; }
+.stuck button { margin-top: 12px; }
+
+/* ---------- phones / narrow windows: one panel at a time ---------- */
+@media (max-width: 720px) {
+  #appScreen { grid-template-columns: 1fr; }
+  .chat-pane {
+    position: fixed; inset: 0; background: var(--bg);
+    transform: translateX(100%); transition: transform .2s; z-index: 5;
+  }
+  .chat-pane.open { transform: none; }
+  .back { display: inline-block; }
+  .messages { padding: 12px; }
+  .bubble { max-width: 85%; }
+}
+</style>
+  <script>
+/*
+ * ClassChat network check: tests whether this network can reach every server ClassChat needs.
+ * This is a plain (non-module) script on purpose, so it still works even if the
+ * Firebase code itself is blocked and the main app can't start.
+ */
+(function () {
+  const API_KEY = "AIzaSyANDMvCfd6QvBQGFGsCU2ht7borhx7Mdiw";
+  const DB_HOST = "classchat-9a513-default-rtdb.firebaseio.com";
+  const SDK = "https://www.gstatic.com/firebasejs/12.6.0/";
+
+  // Each check returns a short detail on success, or throws an Error on failure.
+  // "optional" checks only matter if the main one fails (the app has a fallback).
+  const CHECKS = [
+    {
+      label: location.protocol === "file:" ? "Opened as a file on this computer" : "Website (" + location.host + ")",
+      run: async () => (location.protocol === "file:" ? "no website needed" : "loaded"),
+    },
+    {
+      label: "Firebase code (www.gstatic.com)",
+      run: async () => { await import(SDK + "firebase-app.js"); return "loaded"; },
+    },
+    {
+      label: "Logins (identitytoolkit.googleapis.com)",
+      run: async () => {
+        const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=" + API_KEY, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ identifier: "networkcheck@classchat.example", continueUri: "https://example.com" }),
+        });
+        await r.json(); // a school "blocked" page would not be JSON
+        return "reachable";
+      },
+    },
+    {
+      label: "Staying logged in (securetoken.googleapis.com)",
+      run: async () => {
+        const r = await fetch("https://securetoken.googleapis.com/v1/token?key=" + API_KEY, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: "grant_type=refresh_token&refresh_token=networkcheck",
+        });
+        await r.json();
+        return "reachable";
+      },
+    },
+    {
+      label: "Chat database (" + DB_HOST + ")",
+      run: async () => {
+        const r = await fetch("https://" + DB_HOST + "/.json");
+        const body = await r.json(); // expect {"error":"Permission denied"}, which means we reached it
+        if (r.status !== 401 && !(body && body.error)) throw new Error("unexpected HTTP " + r.status);
+        return "reachable";
+      },
+    },
+    {
+      label: "Live connection (WebSocket)",
+      optional: true,
+      run: () => new Promise((resolve, reject) => {
+        const ws = new WebSocket("wss://" + DB_HOST + "/.ws?v=5&ns=classchat-9a513-default-rtdb");
+        const t = setTimeout(() => { ws.close(); reject(new Error("timed out (ClassChat will fall back to slower polling)")); }, 8000);
+        ws.onopen = () => { clearTimeout(t); ws.close(); resolve("connected"); };
+        ws.onerror = () => { clearTimeout(t); reject(new Error("blocked (ClassChat will fall back to slower polling)")); };
+      }),
+    },
+    {
+      label: "Full test: connect to the chat server like the app does",
+      run: async () => {
+        const { initializeApp } = await import(SDK + "firebase-app.js");
+        const { getDatabase, ref, onValue } = await import(SDK + "firebase-database.js");
+        const app = initializeApp({ databaseURL: "https://" + DB_HOST }, "check-" + Date.now());
+        const db = getDatabase(app);
+        const started = performance.now();
+        return await new Promise((resolve, reject) => {
+          const t = setTimeout(() => reject(new Error("couldn't connect within 15 seconds")), 15000);
+          const stop = onValue(ref(db, ".info/connected"), (snap) => {
+            if (snap.val() === true) {
+              clearTimeout(t);
+              stop();
+              resolve("connected in " + Math.round(performance.now() - started) + " ms");
+            }
+          });
+        });
+      },
+    },
+  ];
+
+  function addRow(listEl, label) {
+    const row = document.createElement("div");
+    row.className = "check";
+    const icon = document.createElement("div");
+    icon.className = "check-icon";
+    icon.textContent = "⏳";
+    const text = document.createElement("div");
+    const name = document.createElement("div");
+    name.className = "check-label";
+    name.textContent = label;
+    const detail = document.createElement("div");
+    detail.className = "check-detail";
+    detail.textContent = "checking…";
+    text.append(name, detail);
+    row.append(icon, text);
+    listEl.append(row);
+    return { icon, detail };
+  }
+
+  async function runNetworkCheck(listEl, verdictEl) {
+    listEl.replaceChildren();
+    verdictEl.className = "verdict";
+    verdictEl.textContent = "Running checks… (about 10 seconds)";
+    const failed = [];
+    await Promise.all(CHECKS.map(async (check) => {
+      const row = addRow(listEl, check.label);
+      try {
+        row.detail.textContent = await check.run();
+        row.icon.textContent = "✅";
+      } catch (err) {
+        row.icon.textContent = check.optional ? "⚠️" : "❌";
+        row.detail.textContent = (err && err.message) || "blocked or unreachable";
+        if (!check.optional) failed.push(check.label);
+      }
+    }));
+    if (failed.length === 0) {
+      verdictEl.className = "verdict good";
+      verdictEl.textContent = "✅ ClassChat should work on this network.";
+    } else {
+      verdictEl.className = "verdict bad";
+      verdictEl.textContent = "❌ Blocked on this network: " + failed.join("; ");
+    }
+  }
+  window.runNetworkCheck = runNetworkCheck;
+
+  // Inside the app: wire up the "Network check" pop-up, and offer it if the app is stuck loading.
+  function setUpInApp() {
+    const dialog = document.getElementById("checkDialog");
+    if (!dialog) return;
+    const run = () => runNetworkCheck(document.getElementById("checkList"), document.getElementById("checkVerdict"));
+    document.querySelectorAll(".open-check").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        if (!dialog.open) dialog.showModal();
+        run();
+      });
+    });
+    document.getElementById("checkRerun").addEventListener("click", run);
+    document.getElementById("checkClose").addEventListener("click", () => dialog.close());
+
+    setTimeout(() => {
+      const loading = document.getElementById("loadingScreen");
+      if (loading && !loading.hidden) {
+        loading.replaceChildren();
+        const box = document.createElement("div");
+        box.className = "stuck";
+        box.textContent = "ClassChat is taking a long time to load. This network might be blocking it. ";
+        const btn = document.createElement("button");
+        btn.className = "primary open-check";
+        btn.type = "button";
+        btn.textContent = "Run a network check";
+        btn.addEventListener("click", () => { dialog.showModal(); run(); });
+        box.append(document.createElement("br"), btn);
+        loading.append(box);
+      }
+    }, 10000);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setUpInApp);
+  else setUpInApp();
+})();
+</script>
+  <script type="module">
+/*
+ * ClassChat: a small Discord/WhatsApp-style chat app.
+ *
+ * How it works:
+ *   - The website is plain static files (HTML/CSS/JS) hosted for free on GitHub Pages.
+ *   - Accounts use Firebase Authentication (username + password).
+ *   - Friends, groups and messages live in a Firebase Realtime Database. The database
+ *     pushes every change to every open browser right away, which is what makes it "live".
+ *   - database.rules.json is the rulebook the database enforces (who can read/write what).
+ *
+ * Database layout:
+ *   users/{uid}                    -> { username }
+ *   usernames/{username}           -> uid               (look up a person by username)
+ *   presence/{uid}                 -> { online, lastSeen }
+ *   friendRequests/{toUid}/{fromUid} -> { username, time }
+ *   friends/{uid}/{friendUid}      -> friend's username
+ *   chats/{chatId}                 -> { type: "dm" | "group", name, members: { uid: username } }
+ *   messages/{chatId}/{messageId}  -> { uid, name, text, time, system? }
+ *   userChats/{uid}/{chatId}       -> { type, name, lastText, lastTime, read, ... }  (your chat list)
+ */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+import {
+  initializeAuth, indexedDBLocalPersistence, browserLocalPersistence,
+  onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut,
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import {
+  getDatabase, ref, get, set, update, push, remove, onValue, onChildAdded,
+  query, limitToLast, serverTimestamp, onDisconnect,
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-database.js";
+
+// ============================== Firebase setup ==============================
+// These values are public on purpose: the database rules are what keep data safe.
+const firebaseConfig = {
+  apiKey: "AIzaSyANDMvCfd6QvBQGFGsCU2ht7borhx7Mdiw",
+  authDomain: "classchat-9a513.firebaseapp.com",
+  databaseURL: "https://classchat-9a513-default-rtdb.firebaseio.com",
+  projectId: "classchat-9a513",
+  appId: "1:645836900030:web:9d3aa988bf7e9cb18d00ef",
+};
+
+const app = initializeApp(firebaseConfig);
+// initializeAuth (instead of getAuth) skips Google-popup login support, which we don't use.
+// That way the app only needs the servers listed in check.js, and it also works
+// when the page is opened straight from a file on the computer.
+const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+
+// True when someone opened ClassChat as a file (file:///...) instead of from a website.
+const OPENED_AS_FILE = location.protocol === "file:";
+const db = getDatabase(app);
+
+// Firebase logins need an email, so each username becomes a made-up address like
+// "alex@classchat.example". No email is ever sent. Must match database.rules.json.
+const EMAIL_DOMAIN = "classchat.example";
+const USERNAME_PATTERN = /^[a-z0-9_]{3,20}$/;
+
+// ============================== App state ==============================
+let me = null;          // { uid, username } of whoever is logged in
+let friends = {};       // uid -> username
+let requests = {};      // uid -> { username } (people who want to be your friend)
+let presence = {};      // uid -> { online, lastSeen }
+let myChats = {};       // chatId -> your chat-list entry
+let sessionStops = [];  // functions that stop the live listeners when you log out
+let current = null;     // the open chat: { id, data, stops }
+
+// ============================== Small helpers ==============================
+const $ = (id) => document.getElementById(id);
+
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text != null) e.textContent = text; // textContent (not innerHTML) so nobody can inject code
+  return e;
+}
+
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (t.hidden = true), 3500);
+}
+
+// The same name always gets the same color.
+function hueFor(name) {
+  let h = 0;
+  for (const ch of name || "?") h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return (h * 137) % 360; // spreads out similar names (like "sam1" and "sam2")
+}
+
+function avatar(name, isGroup = false, online = false) {
+  const a = el("div", "avatar", isGroup ? "#" : (name || "?")[0].toUpperCase());
+  a.style.background = `hsl(${hueFor(name)} 45% 42%)`;
+  if (online) a.append(el("span", "dot"));
+  return a;
+}
+
+function timeText(ms) {
+  return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function dayText(ms) {
+  const d = new Date(ms);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return "Today";
+  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+}
+
+function shortTime(ms) {
+  return dayText(ms) === "Today" ? timeText(ms) : dayText(ms);
+}
+
+const isOnline = (uid) => !!(presence[uid] && presence[uid].online);
+
+function lastSeenText(uid) {
+  const p = presence[uid];
+  if (p && p.online) return "online";
+  if (!p || !p.lastSeen) return "offline";
+  const day = dayText(p.lastSeen);
+  return `last seen ${day === "Today" ? "today" : day} at ${timeText(p.lastSeen)}`;
+}
+
+function friendlyError(err) {
+  const code = (err && err.code) || "";
+  if (code.includes("email-already-in-use")) return "That username is already taken.";
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(code)) return "Wrong username or password.";
+  if (code.includes("weak-password")) return "Password needs at least 6 characters.";
+  if (code.includes("too-many-requests")) return "Too many tries. Wait a minute and try again.";
+  if (code.includes("network-request-failed")) return "Can't reach the server. This network might be blocking it.";
+  if (/permission/i.test(code + (err && err.message))) return "You don't have permission to do that.";
+  return (err && err.message) || "Something went wrong.";
+}
+
+// Runs an async action and shows any error as a toast instead of crashing.
+function safely(action) {
+  return (...args) => action(...args).catch((err) => {
+    console.error(err);
+    toast(friendlyError(err));
+  });
+}
+
+function showScreen(id) {
+  for (const s of ["loadingScreen", "authScreen", "appScreen"]) $(s).hidden = s !== id;
+}
+
+// ============================== Log in / sign up ==============================
+let authMode = "login";
+
+function renderAuthMode() {
+  const signup = authMode === "signup";
+  $("authSubtitle").textContent = signup
+    ? "Pick a username and password. Write your password down, because there's no reset!"
+    : "Log in to chat with your friends.";
+  $("authSubmit").textContent = signup ? "Create account" : "Log in";
+  $("authSwitchText").textContent = signup ? "Already have an account?" : "New here?";
+  $("authToggle").textContent = signup ? "Log in" : "Create an account";
+  $("authPass").autocomplete = signup ? "new-password" : "current-password";
+  $("authError").textContent = "";
+}
+
+$("authToggle").onclick = () => {
+  authMode = authMode === "login" ? "signup" : "login";
+  renderAuthMode();
+};
+
+$("authForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const username = $("authUser").value.trim().toLowerCase();
+  const password = $("authPass").value;
+  if (!USERNAME_PATTERN.test(username)) {
+    $("authError").textContent = "Usernames are 3–20 characters: letters, numbers and _ only.";
+    return;
+  }
+  const email = `${username}@${EMAIL_DOMAIN}`;
+  $("authSubmit").disabled = true;
+  $("authError").textContent = "";
+  try {
+    if (authMode === "signup") await createUserWithEmailAndPassword(auth, email, password);
+    else await signInWithEmailAndPassword(auth, email, password);
+    $("authPass").value = "";
+  } catch (err) {
+    $("authError").textContent = friendlyError(err);
+  }
+  $("authSubmit").disabled = false;
+};
+
+// Firebase tells us whenever someone logs in or out (also right after the page loads).
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    stopSession();
+    authMode = "login";
+    renderAuthMode();
+    showScreen("authScreen");
+    return;
+  }
+  try {
+    let profile = await get(ref(db, `users/${user.uid}`));
+    if (!profile.exists()) {
+      // First login after signing up: save the username so friends can find you.
+      const username = user.email.split("@")[0];
+      await update(ref(db), {
+        [`users/${user.uid}`]: { username, createdAt: serverTimestamp() },
+        [`usernames/${username}`]: user.uid,
+      });
+      profile = await get(ref(db, `users/${user.uid}`));
+    }
+    me = { uid: user.uid, username: profile.val().username };
+    startSession();
+  } catch (err) {
+    console.error(err);
+    showScreen("authScreen");
+    $("authError").textContent = "Couldn't load your profile: " + friendlyError(err);
+  }
+});
+
+$("logoutBtn").onclick = safely(async () => {
+  const myPresence = ref(db, `presence/${me.uid}`);
+  await onDisconnect(myPresence).cancel();
+  await set(myPresence, { online: false, lastSeen: serverTimestamp() });
+  await signOut(auth);
+});
+
+// ============================== Session (while logged in) ==============================
+function startSession() {
+  stopSession();
+  $("myName").textContent = me.username;
+  $("myAvatar").replaceChildren(avatar(me.username));
+  showTab("chats");
+  showScreen("appScreen");
+
+  const listen = (path, callback) => sessionStops.push(onValue(ref(db, path), callback));
+
+  // Online status: mark me online now, and offline automatically when I disconnect.
+  const myPresence = ref(db, `presence/${me.uid}`);
+  let bannerTimer;
+  listen(".info/connected", (snap) => {
+    const connected = snap.val() === true;
+    clearTimeout(bannerTimer);
+    if (connected) {
+      $("connBanner").hidden = true;
+      onDisconnect(myPresence).set({ online: false, lastSeen: serverTimestamp() });
+      set(myPresence, { online: true, lastSeen: serverTimestamp() });
+    } else {
+      // Only complain if it takes more than a couple of seconds.
+      bannerTimer = setTimeout(() => ($("connBanner").hidden = false), 2500);
+    }
+  });
+
+  listen("presence", (snap) => {
+    presence = snap.val() || {};
+    renderFriends();
+    renderChatList();
+    renderChatHeader();
+  });
+  listen(`friends/${me.uid}`, (snap) => {
+    friends = snap.val() || {};
+    renderFriends();
+  });
+  listen(`friendRequests/${me.uid}`, (snap) => {
+    requests = snap.val() || {};
+    renderFriends();
+  });
+  listen(`userChats/${me.uid}`, (snap) => {
+    myChats = snap.val() || {};
+    renderChatList();
+    renderChatHeader();
+    if (current && isUnread(myChats[current.id])) markRead();
+  });
+
+  handleInviteLink();
+}
+
+function stopSession() {
+  closeChat();
+  sessionStops.forEach((stop) => stop());
+  sessionStops = [];
+  friends = {}; requests = {}; presence = {}; myChats = {};
+  document.title = "ClassChat";
+}
+
+// ============================== Tabs ==============================
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  $("chatsPanel").hidden = name !== "chats";
+  $("friendsPanel").hidden = name !== "friends";
+}
+document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+
+// ============================== Chat list ==============================
+function isUnread(c) {
+  return !!(c && c.lastTime && c.lastFrom !== me.uid && !(c.read >= c.lastTime));
+}
+
+function previewText(c) {
+  if (!c.lastText) return c.type === "group" ? "Group chat" : "Say hi!";
+  if (c.lastSystem) return c.lastText;
+  if (c.lastFrom === me.uid) return "You: " + c.lastText;
+  return c.type === "group" ? `${c.lastName}: ${c.lastText}` : c.lastText;
+}
+
+function renderChatList() {
+  if (!me) return;
+  const list = $("chatList");
+  list.replaceChildren();
+  const ids = Object.keys(myChats).sort((a, b) => (myChats[b].lastTime || 0) - (myChats[a].lastTime || 0));
+  if (!ids.length) list.append(el("p", "empty", "No chats yet. Add a friend and message them, or make a group!"));
+
+  let unreadCount = 0;
+  for (const id of ids) {
+    const c = myChats[id];
+    const unread = isUnread(c) && !(current && current.id === id && !document.hidden);
+    if (unread) unreadCount++;
+
+    const row = el("button", "row" + (current && current.id === id ? " active" : "") + (unread ? " unread" : ""));
+    row.type = "button";
+    const main = el("div", "row-main");
+    const title = el("div", "row-title");
+    title.append(el("span", "name", c.name || "Chat"), el("span", "time muted small", c.lastTime ? shortTime(c.lastTime) : ""));
+    main.append(title, el("div", "row-sub muted small", previewText(c)));
+    row.append(avatar(c.name, c.type === "group", c.type === "dm" && isOnline(c.with)), main);
+    if (unread) row.append(el("span", "unread-dot"));
+    row.onclick = () => openChat(id);
+    list.append(row);
+  }
+
+  $("chatsBadge").hidden = unreadCount === 0;
+  $("chatsBadge").textContent = unreadCount;
+  document.title = (unreadCount ? `(${unreadCount}) ` : "") + "ClassChat";
+}
+
+// ============================== Friends ==============================
+function renderFriends() {
+  if (!me) return;
+  // Incoming friend requests
+  const requestIds = Object.keys(requests);
+  $("requestsSection").hidden = requestIds.length === 0;
+  $("friendsBadge").hidden = requestIds.length === 0;
+  $("friendsBadge").textContent = requestIds.length;
+  const rl = $("requestList");
+  rl.replaceChildren();
+  for (const uid of requestIds) {
+    const row = el("div", "row");
+    const accept = el("button", "primary small", "Accept");
+    accept.onclick = safely(() => acceptRequest(uid));
+    const decline = el("button", "ghost small", "Decline");
+    decline.onclick = safely(() => remove(ref(db, `friendRequests/${me.uid}/${uid}`)));
+    row.append(avatar(requests[uid].username), el("div", "row-main", requests[uid].username), accept, decline);
+    rl.append(row);
+  }
+
+  // Friend list: online friends first, then alphabetical
+  const fl = $("friendList");
+  fl.replaceChildren();
+  const ids = Object.keys(friends).sort((a, b) => isOnline(b) - isOnline(a) || friends[a].localeCompare(friends[b]));
+  if (!ids.length) fl.append(el("p", "empty", "No friends yet. Type someone's username above to add them!"));
+  for (const uid of ids) {
+    const row = el("div", "row");
+    const main = el("div", "row-main");
+    main.append(el("div", "name", friends[uid]), el("div", "muted small", lastSeenText(uid)));
+    const message = el("button", "primary small", "Message");
+    message.onclick = safely(() => openDM(uid));
+    const unfriend = el("button", "ghost small", "✕");
+    unfriend.title = "Remove friend";
+    unfriend.onclick = () => {
+      // Click twice to remove, so it's hard to do by accident.
+      if (unfriend.dataset.sure) return safely(removeFriend)(uid);
+      unfriend.dataset.sure = "1";
+      unfriend.textContent = "Remove?";
+      setTimeout(() => { delete unfriend.dataset.sure; unfriend.textContent = "✕"; }, 3000);
+    };
+    row.append(avatar(friends[uid], false, isOnline(uid)), main, message, unfriend);
+    fl.append(row);
+  }
+}
+
+$("addFriendForm").onsubmit = (e) => {
+  e.preventDefault();
+  safely(sendFriendRequest)($("addFriendInput").value);
+};
+
+async function sendFriendRequest(input) {
+  const name = input.trim().toLowerCase().replace(/^@/, "");
+  if (!name) return;
+  if (!USERNAME_PATTERN.test(name)) return toast("Usernames only have letters, numbers and _.");
+  if (name === me.username) return toast("That's you! 🙂");
+  const found = await get(ref(db, `usernames/${name}`));
+  if (!found.exists()) return toast(`Nobody is called "${name}". Check the spelling?`);
+  const uid = found.val();
+  $("addFriendInput").value = "";
+  if (friends[uid]) return toast(`You're already friends with ${name}.`);
+  if (requests[uid]) return acceptRequest(uid); // they already asked you
+  await set(ref(db, `friendRequests/${uid}/${me.uid}`), { username: me.username, time: serverTimestamp() });
+  toast(`Friend request sent to ${name}!`);
+}
+
+async function acceptRequest(uid) {
+  const name = requests[uid].username;
+  // One "update" writes all three places at once (both friend lists + delete the request).
+  await update(ref(db), {
+    [`friends/${me.uid}/${uid}`]: name,
+    [`friends/${uid}/${me.uid}`]: me.username,
+    [`friendRequests/${me.uid}/${uid}`]: null,
+  });
+  toast(`You and ${name} are now friends!`);
+}
+
+async function removeFriend(uid) {
+  await update(ref(db), { [`friends/${me.uid}/${uid}`]: null, [`friends/${uid}/${me.uid}`]: null });
+}
+
+// ============================== DMs and groups ==============================
+async function openDM(friendUid) {
+  // A DM's id is both user ids in alphabetical order, so the two of you always share one DM.
+  const id = "dm_" + [me.uid, friendUid].sort().join("_");
+  if (!myChats[id]) {
+    await set(ref(db, `chats/${id}`), {
+      type: "dm",
+      members: { [me.uid]: me.username, [friendUid]: friends[friendUid] },
+      createdAt: serverTimestamp(),
+    });
+    await update(ref(db, `userChats/${me.uid}/${id}`), {
+      type: "dm", name: friends[friendUid], with: friendUid, lastTime: serverTimestamp(),
+    });
+  }
+  openChat(id);
+}
+
+async function createGroup(name, friendUids) {
+  const id = push(ref(db, "chats")).key; // a new random id
+  const members = { [me.uid]: me.username };
+  for (const uid of friendUids) members[uid] = friends[uid];
+  const chat = { type: "group", name, members, createdBy: me.uid, createdAt: serverTimestamp() };
+  await set(ref(db, `chats/${id}`), chat);
+  await postMessage(id, chat, "created the group", true);
+  openChat(id);
+}
+
+async function joinGroup(input) {
+  const match = input.match(/join=([\w-]+)/);
+  const code = (match ? match[1] : input).trim();
+  if (!/^[\w-]{10,40}$/.test(code)) return toast("That doesn't look like an invite code.");
+
+  let alreadyIn = false;
+  try {
+    alreadyIn = (await get(ref(db, `chats/${code}/members/${me.uid}`))).exists();
+  } catch { /* not a member yet, so we can't read it */ }
+
+  if (!alreadyIn) {
+    try {
+      await set(ref(db, `chats/${code}/members/${me.uid}`), me.username);
+    } catch {
+      return toast("That invite link doesn't work. Ask for a new one?");
+    }
+    const chat = (await get(ref(db, `chats/${code}`))).val();
+    await postMessage(code, chat, "joined the group", true);
+  }
+  openChat(code);
+}
+
+async function addToGroup(uid) {
+  const { id, data } = current;
+  await set(ref(db, `chats/${id}/members/${uid}`), friends[uid]);
+  const updated = { ...data, members: { ...data.members, [uid]: friends[uid] } };
+  await postMessage(id, updated, `added ${friends[uid]}`, true);
+}
+
+async function leaveGroup() {
+  const { id, data } = current;
+  $("infoDialog").close();
+  closeChat();
+  await postMessage(id, data, "left the group", true);
+  await remove(ref(db, `chats/${id}/members/${me.uid}`));
+  await remove(ref(db, `userChats/${me.uid}/${id}`));
+  toast(`You left ${data.name}.`);
+}
+
+// From a website, invites are links. From a file, a link would point at *your* computer,
+// so we share the group's code instead (friends paste it into "Join with code").
+function inviteLinkFor(id) {
+  return OPENED_AS_FILE ? id : `${location.origin}${location.pathname}#join=${id}`;
+}
+
+// If the page was opened with an invite link (#join=...), join that group.
+function handleInviteLink() {
+  const match = location.hash.match(/join=([\w-]+)/);
+  if (!match || !me) return;
+  history.replaceState(null, "", location.pathname);
+  safely(joinGroup)(match[1]);
+}
+window.addEventListener("hashchange", handleInviteLink);
+
+// ============================== Sending messages ==============================
+async function postMessage(chatId, chat, text, system = false) {
+  const message = { uid: me.uid, name: me.username, text, time: serverTimestamp() };
+  if (system) message.system = true;
+  await push(ref(db, `messages/${chatId}`), message);
+
+  // Update everyone's chat list so it shows the newest message (and an unread dot).
+  const preview = (system ? `${me.username} ${text}` : text).slice(0, 120);
+  const updates = {};
+  const memberIds = Object.keys(chat.members || {});
+  for (const uid of memberIds) {
+    const base = `userChats/${uid}/${chatId}/`;
+    if (chat.type === "dm") {
+      const other = memberIds.find((m) => m !== uid);
+      updates[base + "name"] = chat.members[other];
+      updates[base + "with"] = other;
+    } else {
+      updates[base + "name"] = chat.name;
+    }
+    updates[base + "type"] = chat.type;
+    updates[base + "lastText"] = preview;
+    updates[base + "lastFrom"] = me.uid;
+    updates[base + "lastName"] = me.username;
+    updates[base + "lastSystem"] = system;
+    updates[base + "lastTime"] = serverTimestamp();
+  }
+  await update(ref(db), updates);
+}
+
+$("composer").onsubmit = (e) => {
+  e.preventDefault();
+  const text = $("msgInput").value.trim();
+  if (!text || !current || !current.data) return;
+  $("msgInput").value = "";
+  safely(postMessage)(current.id, current.data, text);
+};
+
+// ============================== The open chat ==============================
+let lastDay = null, lastSender = null, lastMsgTime = 0;
+
+function openChat(id) {
+  closeChat();
+  showTab("chats");
+  current = { id, data: null, stops: [] };
+  lastDay = null; lastSender = null; lastMsgTime = 0;
+  $("messages").replaceChildren();
+  $("emptyState").hidden = true;
+  $("chatView").hidden = false;
+  $("chatPane").classList.add("open");
+  renderChatHeader();
+
+  // Live updates for the chat's info (name, members)...
+  current.stops.push(onValue(ref(db, `chats/${id}`), (snap) => {
+    if (!current || current.id !== id) return;
+    current.data = snap.val();
+    renderChatHeader();
+    if ($("infoDialog").open) renderGroupInfo();
+  }, () => {
+    toast("You're not in that chat anymore.");
+    closeChat();
+  }));
+
+  // ...and for its messages (the last 200, then every new one as it arrives).
+  current.stops.push(onChildAdded(query(ref(db, `messages/${id}`), limitToLast(200)), (snap) => {
+    if (!current || current.id !== id) return;
+    addMessage(snap.val());
+    markRead();
+  }, () => {}));
+
+  markRead();
+  renderChatList();
+  if (!matchMedia("(max-width: 720px)").matches) $("msgInput").focus();
+}
+
+function closeChat() {
+  if (!current) return;
+  current.stops.forEach((stop) => stop());
+  current = null;
+  $("chatView").hidden = true;
+  $("emptyState").hidden = false;
+  $("chatPane").classList.remove("open");
+  renderChatList();
+}
+$("backBtn").onclick = closeChat;
+
+function renderChatHeader() {
+  if (!current) return;
+  const entry = myChats[current.id] || {};
+  const data = current.data;
+  const type = (data && data.type) || entry.type;
+  const isGroup = type === "group";
+  let name, sub, online = false;
+  if (isGroup) {
+    name = (data && data.name) || entry.name || "Group";
+    const memberIds = data ? Object.keys(data.members || {}) : [];
+    const count = memberIds.length;
+    sub = count ? `${count} member${count === 1 ? "" : "s"} · ${memberIds.filter(isOnline).length} online` : "";
+  } else {
+    const other = entry.with || (data && Object.keys(data.members || {}).find((u) => u !== me.uid));
+    name = entry.name || (data && data.members && data.members[other]) || "";
+    sub = other ? lastSeenText(other) : "";
+    online = isOnline(other);
+  }
+  $("chatName").textContent = name;
+  $("chatSub").textContent = sub;
+  $("chatAvatar").replaceChildren(avatar(name, isGroup, online));
+  $("groupInfoBtn").hidden = !isGroup;
+}
+
+function addMessage(m) {
+  const box = $("messages");
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 150;
+  const time = typeof m.time === "number" ? m.time : Date.now();
+  const mine = m.uid === me.uid;
+
+  const day = dayText(time);
+  if (day !== lastDay) {
+    box.append(el("div", "day-sep", day));
+    lastDay = day;
+    lastSender = null;
+  }
+
+  if (m.system) {
+    box.append(el("div", "system-msg", `${mine ? "You" : m.name} ${m.text}`));
+    lastSender = null;
+  } else {
+    // Messages from the same person within 5 minutes stack together.
+    const continued = lastSender === m.uid && time - lastMsgTime < 5 * 60 * 1000;
+    const row = el("div", "msg" + (mine ? " mine" : "") + (continued ? " continued" : ""));
+    const bubble = el("div", "bubble");
+    const entry = myChats[current.id] || {};
+    const isGroup = (current.data && current.data.type === "group") || entry.type === "group";
+    if (isGroup && !mine && !continued) {
+      const sender = el("div", "sender", m.name);
+      sender.style.color = `hsl(${hueFor(m.name)} 75% 68%)`;
+      bubble.append(sender);
+    }
+    bubble.append(el("span", "text", m.text), el("span", "stamp", timeText(time)));
+    row.append(bubble);
+    box.append(row);
+    lastSender = m.uid;
+    lastMsgTime = time;
+  }
+
+  if (nearBottom || mine) box.scrollTop = box.scrollHeight;
+}
+
+// Remember when you last looked at this chat (that's how unread dots work).
+let readTimer;
+function markRead() {
+  clearTimeout(readTimer);
+  readTimer = setTimeout(() => {
+    if (!current || document.hidden || !myChats[current.id]) return;
+    update(ref(db, `userChats/${me.uid}/${current.id}`), { read: serverTimestamp() }).catch(() => {});
+  }, 400);
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) markRead();
+});
+
+// ============================== Pop-ups ==============================
+document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => b.closest("dialog").close()));
+
+$("newGroupBtn").onclick = () => {
+  $("groupNameInput").value = "";
+  const picker = $("groupFriendPicker");
+  picker.replaceChildren();
+  const ids = Object.keys(friends).sort((a, b) => friends[a].localeCompare(friends[b]));
+  if (!ids.length) picker.append(el("p", "muted small", "(No friends yet, but you can invite people with a link after.)"));
+  for (const uid of ids) {
+    const label = el("label", "pick");
+    const box = el("input");
+    box.type = "checkbox";
+    box.value = uid;
+    label.append(box, avatar(friends[uid]), el("span", "", friends[uid]));
+    picker.append(label);
+  }
+  $("newGroupDialog").showModal();
+};
+
+$("newGroupForm").onsubmit = (e) => {
+  e.preventDefault();
+  const name = $("groupNameInput").value.trim();
+  if (!name) return;
+  const picked = [...$("groupFriendPicker").querySelectorAll("input:checked")].map((b) => b.value);
+  $("newGroupDialog").close();
+  safely(createGroup)(name, picked);
+};
+
+$("joinGroupBtn").onclick = () => {
+  $("joinInput").value = "";
+  $("joinDialog").showModal();
+};
+
+$("joinForm").onsubmit = (e) => {
+  e.preventDefault();
+  $("joinDialog").close();
+  safely(joinGroup)($("joinInput").value);
+};
+
+$("groupInfoBtn").onclick = () => {
+  renderGroupInfo();
+  $("infoDialog").showModal();
+};
+
+function renderGroupInfo() {
+  const data = current && current.data;
+  if (!data) return;
+  $("infoName").textContent = data.name;
+  $("inviteLink").textContent = inviteLinkFor(current.id);
+  $("inviteHint").textContent = OPENED_AS_FILE
+    ? "To invite people, send them this code. They click \"Join with code\" and paste it:"
+    : "To invite people, send them this link:";
+
+  const ml = $("memberList");
+  ml.replaceChildren();
+  const memberIds = Object.keys(data.members || {}).sort((a, b) => isOnline(b) - isOnline(a));
+  for (const uid of memberIds) {
+    const row = el("div", "row");
+    const main = el("div", "row-main");
+    main.append(
+      el("div", "name", data.members[uid] + (uid === me.uid ? " (you)" : "")),
+      el("div", "muted small", uid === me.uid ? "online" : lastSeenText(uid)),
+    );
+    row.append(avatar(data.members[uid], false, isOnline(uid)), main);
+    ml.append(row);
+  }
+
+  const al = $("addList");
+  al.replaceChildren();
+  const addable = Object.keys(friends).filter((uid) => !data.members[uid]);
+  $("addSection").hidden = addable.length === 0;
+  for (const uid of addable) {
+    const row = el("div", "row");
+    const add = el("button", "primary small", "Add");
+    add.onclick = safely(() => addToGroup(uid));
+    row.append(avatar(friends[uid]), el("div", "row-main", friends[uid]), add);
+    al.append(row);
+  }
+}
+
+$("copyInviteBtn").onclick = async () => {
+  const link = inviteLinkFor(current.id);
+  try {
+    await navigator.clipboard.writeText(link);
+    toast(OPENED_AS_FILE ? "Invite code copied! Send it to your friends." : "Invite link copied! Paste it to your friends.");
+  } catch {
+    toast(link);
+  }
+};
+
+$("leaveBtn").onclick = () => {
+  const btn = $("leaveBtn");
+  if (btn.dataset.sure) {
+    delete btn.dataset.sure;
+    btn.textContent = "Leave group";
+    return safely(leaveGroup)();
+  }
+  btn.dataset.sure = "1";
+  btn.textContent = "Click again to leave";
+  setTimeout(() => { delete btn.dataset.sure; btn.textContent = "Leave group"; }, 3000);
+};
+
+renderAuthMode();
+</script>
+</head>
+<body>
+
+  <!-- Shown for a moment while we check if you're already logged in -->
+  <div id="loadingScreen" class="screen">Loading…</div>
+
+  <!-- ===================== LOG IN / SIGN UP ===================== -->
+  <div id="authScreen" class="screen" hidden>
+    <form id="authForm" class="auth-card">
+      <div class="logo">💬</div>
+      <h1>ClassChat</h1>
+      <p class="muted" id="authSubtitle">Log in to chat with your friends.</p>
+      <label>Username
+        <input id="authUser" autocomplete="username" maxlength="20" required>
+      </label>
+      <label>Password
+        <input id="authPass" type="password" autocomplete="current-password" minlength="6" required>
+      </label>
+      <p id="authError" class="error"></p>
+      <button id="authSubmit" class="primary" type="submit">Log in</button>
+      <p class="muted small">
+        <span id="authSwitchText">New here?</span>
+        <button type="button" id="authToggle" class="link">Create an account</button>
+      </p>
+      <p class="muted small">Not working on this network? <button type="button" class="link open-check">Run a network check</button></p>
+    </form>
+  </div>
+
+  <!-- ===================== MAIN APP ===================== -->
+  <div id="appScreen" class="screen" hidden>
+
+    <!-- Left side: you, tabs, chat list / friends list -->
+    <aside class="sidebar">
+      <div class="me-bar">
+        <div id="myAvatar"></div>
+        <div class="me-name" id="myName"></div>
+        <button id="logoutBtn" class="ghost small" type="button">Log out</button>
+      </div>
+      <div id="connBanner" class="conn-banner" hidden>Connecting to the chat server… <a href="#" class="open-check">Network check</a></div>
+
+      <nav class="tabs">
+        <button class="tab active" data-tab="chats" type="button">Chats <span id="chatsBadge" class="badge" hidden></span></button>
+        <button class="tab" data-tab="friends" type="button">Friends <span id="friendsBadge" class="badge" hidden></span></button>
+      </nav>
+
+      <div id="chatsPanel" class="panel">
+        <div class="panel-actions">
+          <button id="newGroupBtn" class="primary small" type="button">+ New group</button>
+          <button id="joinGroupBtn" class="ghost small" type="button">Join with code</button>
+        </div>
+        <div id="chatList"></div>
+      </div>
+
+      <div id="friendsPanel" class="panel" hidden>
+        <form id="addFriendForm" class="add-friend">
+          <input id="addFriendInput" placeholder="Add a friend by username" maxlength="21" autocomplete="off">
+          <button class="primary small" type="submit">Add</button>
+        </form>
+        <div id="requestsSection" hidden>
+          <h3>Friend requests</h3>
+          <div id="requestList"></div>
+        </div>
+        <h3>Friends</h3>
+        <div id="friendList"></div>
+      </div>
+    </aside>
+
+    <!-- Right side: the open conversation -->
+    <section id="chatPane" class="chat-pane">
+      <div id="emptyState" class="empty-state">
+        <div class="logo">💬</div>
+        <p>Pick a chat on the left, or go to <b>Friends</b> to add someone.</p>
+      </div>
+
+      <div id="chatView" hidden>
+        <header class="chat-header">
+          <button id="backBtn" class="ghost back" type="button" aria-label="Back">←</button>
+          <div id="chatAvatar"></div>
+          <div class="chat-title">
+            <div id="chatName"></div>
+            <div id="chatSub" class="muted small"></div>
+          </div>
+          <button id="groupInfoBtn" class="ghost small" type="button" hidden>Group info</button>
+        </header>
+        <div id="messages" class="messages"></div>
+        <form id="composer" class="composer">
+          <input id="msgInput" placeholder="Type a message" maxlength="1000" autocomplete="off">
+          <button class="primary" type="submit">Send</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== POP-UP WINDOWS ===================== -->
+  <dialog id="newGroupDialog">
+    <form id="newGroupForm">
+      <h2>New group</h2>
+      <label>Group name
+        <input id="groupNameInput" maxlength="40" required autocomplete="off">
+      </label>
+      <p class="muted small">Pick friends to add. You can also invite people later with a link.</p>
+      <div id="groupFriendPicker" class="picker"></div>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" data-close>Cancel</button>
+        <button type="submit" class="primary">Create group</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="joinDialog">
+    <form id="joinForm">
+      <h2>Join a group</h2>
+      <label>Invite link or code
+        <input id="joinInput" required autocomplete="off">
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" data-close>Cancel</button>
+        <button type="submit" class="primary">Join</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="infoDialog">
+    <h2 id="infoName"></h2>
+    <p id="inviteHint" class="muted small">To invite people, send them this link:</p>
+    <div class="invite-box">
+      <code id="inviteLink"></code>
+      <button id="copyInviteBtn" class="primary small" type="button">Copy</button>
+    </div>
+    <h3 class="dialog-heading">Members</h3>
+    <div id="memberList"></div>
+    <div id="addSection">
+      <h3 class="dialog-heading">Add friends</h3>
+      <div id="addList"></div>
+    </div>
+    <div class="dialog-actions">
+      <button id="leaveBtn" class="danger small" type="button">Leave group</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" data-close>Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="checkDialog">
+    <h2>Network check</h2>
+    <p class="muted small">Tests whether this network lets ClassChat reach every server it needs.</p>
+    <div id="checkList"></div>
+    <div id="checkVerdict" class="verdict"></div>
+    <div class="dialog-actions">
+      <button id="checkRerun" type="button" class="ghost">Run again</button>
+      <button id="checkClose" type="button" class="primary">Close</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>

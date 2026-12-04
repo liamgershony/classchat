@@ -6,149 +6,30 @@
   <title>ClassChat network check</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💬</text></svg>">
   <link rel="stylesheet" href="style.css">
+  <script src="check.js"></script>
   <style>
     body { display: grid; place-items: center; min-height: 100vh; padding: 20px; }
     .card { width: 100%; max-width: 560px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
     h1 { margin: 0 0 6px; font-size: 22px; }
-    .check { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
-    .icon { width: 24px; text-align: center; font-size: 18px; flex-shrink: 0; }
-    .label { font-weight: 600; }
-    .detail { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-    .verdict { margin-top: 18px; padding: 14px; border-radius: 10px; font-weight: 600; background: var(--panel-2); }
-    .verdict.good { background: rgba(62, 207, 142, .15); color: var(--online); }
-    .verdict.bad { background: rgba(255, 107, 107, .15); color: var(--danger); }
     .actions { display: flex; gap: 8px; margin-top: 16px; }
-    a.primary { text-decoration: none; border-radius: 8px; }
+    a.primary { text-decoration: none; }
   </style>
 </head>
 <body>
   <div class="card">
     <h1>💬 ClassChat network check</h1>
-    <p class="muted small">Tests whether this network lets ClassChat reach every server it needs. Takes about 10 seconds.</p>
-    <div id="checks"></div>
-    <div id="verdict" class="verdict">Running checks…</div>
+    <p class="muted small">Tests whether this network lets ClassChat reach every server it needs.</p>
+    <div id="checkList"></div>
+    <div id="checkVerdict" class="verdict"></div>
     <div class="actions">
       <button id="rerun" class="ghost" type="button">Run again</button>
       <a class="primary" href="./">Open ClassChat</a>
     </div>
   </div>
-
-<script type="module">
-const API_KEY = "AIzaSyANDMvCfd6QvBQGFGsCU2ht7borhx7Mdiw";
-const DB_HOST = "classchat-9a513-default-rtdb.firebaseio.com";
-const SDK = "https://www.gstatic.com/firebasejs/12.6.0/";
-
-// Each check returns a short detail string on success, or throws an Error on failure.
-// "optional" checks only matter if the main one fails (the app has a fallback).
-const CHECKS = [
-  {
-    label: "Website (GitHub Pages)",
-    run: async () => location.host,
-  },
-  {
-    label: "Firebase code (www.gstatic.com)",
-    run: async () => { await import(SDK + "firebase-app.js"); return "loaded"; },
-  },
-  {
-    label: "Logins (identitytoolkit.googleapis.com)",
-    run: async () => {
-      const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=${API_KEY}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: "networkcheck@classchat.example", continueUri: location.href }),
-      });
-      await r.json(); // a school block page would not be JSON
-      return `HTTP ${r.status}`;
-    },
-  },
-  {
-    label: "Staying logged in (securetoken.googleapis.com)",
-    run: async () => {
-      const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${API_KEY}`, {
-        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: "grant_type=refresh_token&refresh_token=networkcheck",
-      });
-      await r.json();
-      return `HTTP ${r.status}`;
-    },
-  },
-  {
-    label: `Chat database (${DB_HOST})`,
-    run: async () => {
-      const r = await fetch(`https://${DB_HOST}/.json`);
-      const body = await r.json(); // expect {"error":"Permission denied"} — that means we reached it
-      if (r.status !== 401 && !(body && body.error)) throw new Error(`unexpected HTTP ${r.status}`);
-      return "reachable";
-    },
-  },
-  {
-    label: "Live connection (WebSocket)",
-    optional: true,
-    run: () => new Promise((resolve, reject) => {
-      const ws = new WebSocket(`wss://${DB_HOST}/.ws?v=5&ns=classchat-9a513-default-rtdb`);
-      const t = setTimeout(() => { ws.close(); reject(new Error("timed out (the app will fall back to slower polling)")); }, 8000);
-      ws.onopen = () => { clearTimeout(t); ws.close(); resolve("connected"); };
-      ws.onerror = () => { clearTimeout(t); reject(new Error("blocked (the app will fall back to slower polling)")); };
-    }),
-  },
-  {
-    label: "Full test: connect to the chat server like the app does",
-    run: async () => {
-      const { initializeApp } = await import(SDK + "firebase-app.js");
-      const { getDatabase, ref, onValue } = await import(SDK + "firebase-database.js");
-      const app = initializeApp({ databaseURL: `https://${DB_HOST}` }, "check-" + Date.now());
-      const db = getDatabase(app);
-      const started = performance.now();
-      return await new Promise((resolve, reject) => {
-        const t = setTimeout(() => reject(new Error("couldn't connect within 15 seconds")), 15000);
-        const stop = onValue(ref(db, ".info/connected"), (snap) => {
-          if (snap.val() === true) {
-            clearTimeout(t); stop();
-            resolve(`connected in ${Math.round(performance.now() - started)} ms`);
-          }
-        });
-      });
-    },
-  },
-];
-
-function row(label) {
-  const div = document.createElement("div");
-  div.className = "check";
-  div.innerHTML = `<div class="icon">⏳</div><div><div class="label"></div><div class="detail">checking…</div></div>`;
-  div.querySelector(".label").textContent = label;
-  document.getElementById("checks").append(div);
-  return div;
-}
-
-async function runAll() {
-  document.getElementById("checks").replaceChildren();
-  const verdict = document.getElementById("verdict");
-  verdict.className = "verdict";
-  verdict.textContent = "Running checks…";
-  const failed = [];
-  await Promise.all(CHECKS.map(async (check) => {
-    const div = row(check.label);
-    try {
-      const detail = await check.run();
-      div.querySelector(".icon").textContent = "✅";
-      div.querySelector(".detail").textContent = detail;
-    } catch (err) {
-      div.querySelector(".icon").textContent = check.optional ? "⚠️" : "❌";
-      div.querySelector(".detail").textContent = (err && err.message) || "blocked or unreachable";
-      if (!check.optional) failed.push(check.label);
-    }
-  }));
-  if (failed.length === 0) {
-    verdict.className = "verdict good";
-    verdict.textContent = "✅ ClassChat should work on this network.";
-  } else {
-    verdict.className = "verdict bad";
-    verdict.textContent = "❌ Blocked on this network: " + failed.join("; ");
-  }
-}
-
-document.getElementById("rerun").onclick = runAll;
-runAll();
-</script>
+  <script>
+    const run = () => runNetworkCheck(document.getElementById("checkList"), document.getElementById("checkVerdict"));
+    document.getElementById("rerun").onclick = run;
+    run();
+  </script>
 </body>
 </html>

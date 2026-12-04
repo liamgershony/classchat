@@ -6,6 +6,7 @@
   <title>ClassChat</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💬</text></svg>">
   <link rel="stylesheet" href="style.css">
+  <script src="check.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -31,7 +32,7 @@
         <span id="authSwitchText">New here?</span>
         <button type="button" id="authToggle" class="link">Create an account</button>
       </p>
-      <p class="muted small">Not working on this network? <a class="link" href="check.html">Run a network check</a></p>
+      <p class="muted small">Not working on this network? <button type="button" class="link open-check">Run a network check</button></p>
     </form>
   </div>
 
@@ -45,7 +46,7 @@
         <div class="me-name" id="myName"></div>
         <button id="logoutBtn" class="ghost small" type="button">Log out</button>
       </div>
-      <div id="connBanner" class="conn-banner" hidden>Connecting to the chat server… <a href="check.html">Network check</a></div>
+      <div id="connBanner" class="conn-banner" hidden>Connecting to the chat server… <a href="#" class="open-check">Network check</a></div>
 
       <nav class="tabs">
         <button class="tab active" data-tab="chats" type="button">Chats <span id="chatsBadge" class="badge" hidden></span></button>
@@ -131,7 +132,7 @@
 
   <dialog id="infoDialog">
     <h2 id="infoName"></h2>
-    <p class="muted small">To invite people, send them this link:</p>
+    <p id="inviteHint" class="muted small">To invite people, send them this link:</p>
     <div class="invite-box">
       <code id="inviteLink"></code>
       <button id="copyInviteBtn" class="primary small" type="button">Copy</button>
@@ -146,6 +147,17 @@
       <button id="leaveBtn" class="danger small" type="button">Leave group</button>
       <span class="spacer"></span>
       <button type="button" class="ghost" data-close>Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="checkDialog">
+    <h2>Network check</h2>
+    <p class="muted small">Tests whether this network lets ClassChat reach every server it needs.</p>
+    <div id="checkList"></div>
+    <div id="checkVerdict" class="verdict"></div>
+    <div class="dialog-actions">
+      <button id="checkRerun" type="button" class="ghost">Run again</button>
+      <button id="checkClose" type="button" class="primary">Close</button>
     </div>
   </dialog>
 
