@@ -184,6 +184,8 @@ $("authForm").onsubmit = async (e) => {
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
     stopSession();
+    authMode = "login";
+    renderAuthMode();
     showScreen("authScreen");
     return;
   }
